@@ -1,0 +1,39 @@
+#pragma once
+
+#include <queue>
+#include <mutex>
+#include <functional>
+#include <utility>
+
+class TaskQueue
+{
+public:
+	using Task = std::function<void()>;
+
+	void Submit(Task task)
+	{
+		std::lock_guard<std::mutex> lock(m_Mutex);
+		m_Queue.push(std::move(task));
+	}
+
+	void Execute()
+	{
+		std::queue<Task> localQueue;
+		{
+			std::lock_guard<std::mutex> lock(m_Mutex);
+			std::swap(localQueue, m_Queue);
+		}
+
+		while (!localQueue.empty())
+		{
+			localQueue.front()();
+			localQueue.pop();
+		}
+	}
+
+private:
+	std::mutex m_Mutex;
+	std::queue<Task> m_Queue;
+};
+
+inline TaskQueue s_TaskQueue;
